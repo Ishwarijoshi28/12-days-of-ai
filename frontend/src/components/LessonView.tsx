@@ -33,6 +33,7 @@ import { MarkdownRenderer } from './MarkdownRenderer';
 interface LessonViewProps {
   dayId: number;
   totalDays: number;
+  runnerEnabled: boolean;
   progress: ProgressSummary | null;
   onProgressUpdate: (next: ProgressSummary) => void;
   onBack: () => void;
@@ -57,6 +58,7 @@ function getCriteriaStorageKey(dayId: number) {
 export function LessonView({
   dayId,
   totalDays,
+  runnerEnabled,
   progress,
   onProgressUpdate,
   onBack,
@@ -390,19 +392,23 @@ export function LessonView({
                         <span>{copiedCode ? 'Copied' : 'Copy Code'}</span>
                       </button>
 
-                      <button
-                        type="button"
-                        className="btn btn-sm btn-primary"
-                        onClick={handleRunExperiment}
-                        disabled={running}
-                      >
-                        {running ? (
-                          <Loader2 size={14} className="spin" />
-                        ) : (
-                          <Play size={14} />
-                        )}
-                        <span>{running ? 'Running...' : 'Run Experiment'}</span>
-                      </button>
+                      {runnerEnabled ? (
+                        <button
+                          type="button"
+                          className="btn btn-sm btn-primary"
+                          onClick={handleRunExperiment}
+                          disabled={running}
+                        >
+                          {running ? (
+                            <Loader2 size={14} className="spin" />
+                          ) : (
+                            <Play size={14} />
+                          )}
+                          <span>{running ? 'Running...' : 'Run Experiment'}</span>
+                        </button>
+                      ) : (
+                        <span className="lab-local-note">Run locally in Python 3.10+</span>
+                      )}
                     </div>
                   </div>
 

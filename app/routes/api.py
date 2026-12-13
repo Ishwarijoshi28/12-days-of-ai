@@ -62,6 +62,7 @@ def health():
         "timezone": svc.config.timezone,
         "server_time": now.isoformat(),
         "simulated_clock": svc.config.simulated_date is not None,
+        "experiment_runner_enabled": svc.config.enable_experiment_runner,
         "calendar_days": len(svc.calendar),
     })
 
@@ -90,8 +91,13 @@ def get_lesson(day_id: str):
 
 @api.post("/days/<day_id>/run")
 def run_day_experiment(day_id: str):
-    """Execute the shipped Build-It Python experiment for the given day in a bounded subprocess."""
+    """Execute the shipped Build-It Python experiment when explicitly enabled (disabled in public prod)."""
     svc = _svc()
+    if not svc.config.enable_experiment_runner:
+        raise Forbidden(
+            "Live server-side experiment execution is disabled in this environment. Copy the code or run it locally.",
+            code="EXPERIMENT_RUNNER_DISABLED",
+        )
     day = svc.calendar.get(day_id)
     _enforce_unlocked(day)
     script_path = svc.lessons.code_path(day)

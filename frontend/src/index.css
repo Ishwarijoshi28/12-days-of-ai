@@ -1179,6 +1179,16 @@ a {
   gap: 8px;
 }
 
+.lab-local-note {
+  padding: 5px 10px;
+  border-radius: var(--radius-sm);
+  background: rgba(179, 147, 92, 0.16);
+  border: 1px solid rgba(179, 147, 92, 0.35);
+  color: var(--brass-soft);
+  font-size: 0.76rem;
+  font-weight: 600;
+}
+
 .run-cmd-pill {
   display: inline-flex;
   align-items: center;

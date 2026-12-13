@@ -1,0 +1,19 @@
+services:
+  - type: web
+    name: twelve-days-of-ai-api
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt && python tools/validate_content.py
+    startCommand: gunicorn wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 4 --timeout 60
+    healthCheckPath: /api/health
+    envVars:
+      - key: PYTHON_VERSION
+        value: 3.12.8
+      - key: APP_TIMEZONE
+        value: Asia/Kolkata
+      - key: ENFORCE_DATE_LOCKS
+        value: "false"
+      - key: ENABLE_EXPERIMENT_RUNNER
+        value: "false"
+      - key: CORS_ORIGINS
+        value: "*"

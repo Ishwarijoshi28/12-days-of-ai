@@ -70,8 +70,15 @@ class LessonContentTests(AppTestCase):
         data = self.ok(self.get("/api/days/8/lesson"))
         self.assertEqual(data["day"]["title"], "Model Context Protocol (MCP)")
 
-    def test_run_experiment_endpoint(self):
-        result = self.ok(self.post("/api/days/1/run"))
+    def test_run_experiment_disabled_by_default(self):
+        self.err(self.post("/api/days/1/run"), 403, "EXPERIMENT_RUNNER_DISABLED")
+
+    def test_run_experiment_endpoint_when_enabled(self):
+        from dataclasses import replace
+        from app import create_app
+
+        enabled_app = create_app(replace(self.config, enable_experiment_runner=True), clock=self.clock)
+        result = self.ok(enabled_app.test_client().post("/api/days/1/run"))
         self.assertEqual(result["day_id"], 1)
         self.assertEqual(result["filename"], "day-01.py")
         self.assertEqual(result["exit_code"], 0)

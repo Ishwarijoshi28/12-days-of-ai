@@ -32,6 +32,7 @@ class Config:
     cors_origins: tuple[str, ...] = ("*",)
     simulated_date: date | None = None  # non-production preview switch
     enforce_date_locks: bool = False  # permanent self-paced access by default; set ENFORCE_DATE_LOCKS=true for seasonal locking
+    enable_experiment_runner: bool = False  # disabled by default for public deployments; set ENABLE_EXPERIMENT_RUNNER=true locally
     host: str = "127.0.0.1"
     port: int = 5000
     max_body_bytes: int = 16 * 1024
@@ -57,6 +58,7 @@ class Config:
             cors_origins=_csv(env["CORS_ORIGINS"]) if "CORS_ORIGINS" in env else defaults.cors_origins,
             simulated_date=simulated_date,
             enforce_date_locks=env.get("ENFORCE_DATE_LOCKS", "").strip().lower() in ("1", "true", "yes"),
+            enable_experiment_runner=env.get("ENABLE_EXPERIMENT_RUNNER", "").strip().lower() in ("1", "true", "yes"),
             host=env.get("HOST", defaults.host),
             port=port,
         )

@@ -97,5 +97,6 @@ export interface HealthResponse {
   timezone: string;
   server_time: string;
   simulated_clock: boolean;
+  experiment_runner_enabled: boolean;
   calendar_days: number;
 }

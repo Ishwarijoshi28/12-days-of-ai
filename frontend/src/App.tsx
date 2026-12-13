@@ -13,20 +13,84 @@ function parseDayFromHash(): number | null {
   return Number.isInteger(num) && num >= 1 && num <= 12 ? num : null;
 }
 
+const PROGRESS_MIRROR_KEY = 'tdai_progress_mirror';
+
+interface ProgressMirror {
+  lessons: number[];
+  challenges: number[];
+}
+
+function readProgressMirror(): ProgressMirror {
+  try {
+    const raw = localStorage.getItem(PROGRESS_MIRROR_KEY);
+    if (!raw) return { lessons: [], challenges: [] };
+    const parsed = JSON.parse(raw) as Partial<ProgressMirror>;
+    return {
+      lessons: Array.isArray(parsed.lessons) ? parsed.lessons : [],
+      challenges: Array.isArray(parsed.challenges) ? parsed.challenges : [],
+    };
+  } catch {
+    return { lessons: [], challenges: [] };
+  }
+}
+
+function saveProgressMirror(progress: ProgressSummary) {
+  try {
+    localStorage.setItem(
+      PROGRESS_MIRROR_KEY,
+      JSON.stringify({
+        lessons: progress.lessons_completed,
+        challenges: progress.challenges_completed,
+      }),
+    );
+  } catch {
+    // ignore storage errors
+  }
+}
+
 export function App() {
   const [days, setDays] = useState<CalendarDay[]>([]);
   const [progress, setProgress] = useState<ProgressSummary | null>(null);
+  const [runnerEnabled, setRunnerEnabled] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [selectedDayId, setSelectedDayId] = useState<number | null>(() => parseDayFromHash());
+
+  const handleProgressUpdate = useCallback((next: ProgressSummary) => {
+    setProgress(next);
+    saveProgressMirror(next);
+  }, []);
 
   const loadInitialData = useCallback(async () => {
     setLoading(true);
     setError(null);
     try {
-      const [daysData, progressData] = await Promise.all([api.listDays(), api.getProgress()]);
+      const [healthData, daysData, progressData] = await Promise.all([
+        api.health(),
+        api.listDays(),
+        api.getProgress(),
+      ]);
+      setRunnerEnabled(Boolean(healthData.experiment_runner_enabled));
       setDays(daysData);
-      setProgress(progressData);
+
+      // Reconcile local mirror with server in case an ephemeral host restarted
+      const mirror = readProgressMirror();
+      let latest = progressData;
+      const serverLessons = new Set(progressData.lessons_completed);
+      const serverChallenges = new Set(progressData.challenges_completed);
+      const missingLessons = mirror.lessons.filter((id) => !serverLessons.has(id));
+      const missingChallenges = mirror.challenges.filter((id) => !serverChallenges.has(id));
+
+      for (const id of missingLessons) {
+        const res = await api.completeLesson(id);
+        latest = res.progress;
+      }
+      for (const id of missingChallenges) {
+        const res = await api.completeChallenge(id);
+        latest = res.progress;
+      }
+
+      handleProgressUpdate(latest);
     } catch (err) {
       setError(
         err instanceof ApiClientError
@@ -36,7 +100,7 @@ export function App() {
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [handleProgressUpdate]);
 
   useEffect(() => {
     loadInitialData();
@@ -128,8 +192,9 @@ export function App() {
         <LessonView
           dayId={selectedDayId}
           totalDays={days.length || 12}
+          runnerEnabled={runnerEnabled}
           progress={progress}
-          onProgressUpdate={setProgress}
+          onProgressUpdate={handleProgressUpdate}
           onBack={goHome}
           onNavigateDay={openDay}
         />
