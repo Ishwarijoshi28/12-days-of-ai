@@ -1,0 +1,28 @@
+{
+  "days": [
+    {"id": 1,  "date": "2026-12-01", "title": "Context Engineering", "difficulty": "beginner", "lesson_file": "day-01.json",
+     "description": "Treat the context window as a scarce, budgeted resource: decide what goes in, in what order, and what gets dropped."},
+    {"id": 2,  "date": "2026-12-02", "title": "Tool Calling & Function Execution", "difficulty": "beginner", "lesson_file": "day-02.json",
+     "description": "How models request actions as structured calls, and how your code validates and executes them safely."},
+    {"id": 3,  "date": "2026-12-03", "title": "Multi-Agent Orchestration", "difficulty": "intermediate", "lesson_file": "day-03.json",
+     "description": "Split work across agents with isolated contexts, then coordinate and merge their results."},
+    {"id": 4,  "date": "2026-12-04", "title": "AI Evaluations & Benchmarking", "difficulty": "intermediate", "lesson_file": "day-04.json",
+     "description": "Build repeatable, statistically honest tests for systems whose outputs are non-deterministic."},
+    {"id": 5,  "date": "2026-12-05", "title": "AI Observability", "difficulty": "intermediate", "lesson_file": "day-05.json",
+     "description": "Trace every model call, tool call and decision so production failures can be diagnosed."},
+    {"id": 6,  "date": "2026-12-06", "title": "Harness Engineering", "difficulty": "intermediate", "lesson_file": "day-06.json",
+     "description": "The code around the model - loop control, budgets, verification and checkpoints - that makes an agent dependable."},
+    {"id": 7,  "date": "2026-12-07", "title": "Agentic Memory Systems", "difficulty": "intermediate", "lesson_file": "day-07.json",
+     "description": "Give agents memory beyond one context window: what to store, how to retrieve it, and when to forget."},
+    {"id": 8,  "date": "2026-12-08", "title": "Model Context Protocol (MCP)", "difficulty": "intermediate", "lesson_file": "day-08.json",
+     "description": "An open JSON-RPC protocol that lets any AI application discover and use tools and data from any server."},
+    {"id": 9,  "date": "2026-12-09", "title": "Inference-Time Scaling", "difficulty": "advanced", "lesson_file": "day-09.json",
+     "description": "Trade extra compute at answer time for accuracy: sampling, voting, verification and search."},
+    {"id": 10, "date": "2026-12-10", "title": "Semantic Caching", "difficulty": "intermediate", "lesson_file": "day-10.json",
+     "description": "Reuse answers to similar questions to cut cost and latency, without serving wrong answers."},
+    {"id": 11, "date": "2026-12-11", "title": "Agent Trajectory Evaluation", "difficulty": "advanced", "lesson_file": "day-11.json",
+     "description": "Grade the path an agent took, not just its final answer, and measure reliability across repeated runs."},
+    {"id": 12, "date": "2026-12-12", "title": "Sandboxed Agent Execution", "difficulty": "advanced", "lesson_file": "day-12.json",
+     "description": "Run model-generated code and tools in layered isolation so mistakes and attacks stay contained."}
+  ]
+}

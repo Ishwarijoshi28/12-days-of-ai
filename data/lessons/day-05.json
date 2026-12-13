@@ -1,0 +1,81 @@
+{
+  "day_id": 5,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "**AI observability** means being able to answer \"what did the system actually do on this request, and why?\" It records each run as a **trace**: a tree of **spans** covering every model call, tool call and retrieval, with inputs, outputs, latency, token counts, cost and errors, alongside the usual logs and metrics."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "AI applications fail differently from ordinary software. The server returns 200 and the answer is wrong. An agent burns 40 steps in a loop. A prompt change quietly raises cost by 3x. None of these throw exceptions. Without traces you are guessing; with them you can see the exact retrieval that missed, the tool that returned garbage, or the step where the plan went off the rails. Traces from production are also the best raw material for new eval cases (Day 4)."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "A **trace** represents one request end to end. It is a tree of **spans**; each span has a name, start and end time, a parent, **attributes** (key-value data), a status and optional events. Parent-child links are carried by a **context** that propagates through your code: `contextvars` in Python within a process, and the W3C `traceparent` header across services.\n\nWhat to record on LLM and tool spans: model name and parameters, **prompt version**, token usage as reported by the provider, latency (including time to first token for streaming), retries, tool arguments and results, errors, and cost derived from token counts. OpenTelemetry has evolving **GenAI semantic conventions** that standardize attribute names so different backends can read the same data.\n\nOperational concerns: **redact** secrets and personal data before storing prompts and outputs; **sample** high-volume successes but keep every error and slow trace; attach **user feedback** and eval scores to traces; and derive metrics such as p95 latency, error rate, tokens per run, steps per run and tool failure rate."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **Incident debugging:** open the trace for a bad answer and see which retrieval or tool result misled the model.\n- **Cost attribution:** break spend down by feature, tenant, model and prompt version.\n- **Regression detection:** alert when steps-per-run or error rate shifts after a deploy.\n- **Dataset building:** promote failing production traces into the eval set."
+    },
+    {
+      "key": "build_it",
+      "body": "A 30-line tracer: a `@traced` decorator opens a span, nests it under the current span using a `ContextVar`, records errors, and always closes the span. The demo agent calls a search tool, then an LLM, then an LLM call that times out and is handled.\n\nRead the printed tree: the handled timeout is still visible as an error span, and the parent is annotated `degraded`. The clock is a deterministic counter so the output is reproducible.",
+      "code": {
+        "language": "python",
+        "file": "code/day-05.py",
+        "run": "python day-05.py"
+      },
+      "expected_output": "agent.run     35ms  ok  {'degraded': True}\n  tool.search    5ms  ok  {'query': 'refund policy', 'hits': 1}\n  llm.call       5ms  ok  {'model': 'demo-model', 'prompt_tokens': 8, 'completion_tokens': 12}\n  llm.call       5ms  ERROR TimeoutError: upstream timeout  {'model': 'demo-model', 'prompt_tokens': 1, 'completion_tokens': 12}"
+    },
+    {
+      "key": "break_it",
+      "body": "- **Leaking sensitive data.** Logging raw prompts and tool outputs can store passwords, tokens and personal data forever. Redact at the source and make content capture opt-in.\n- **Broken context propagation.** `ThreadPoolExecutor` threads do not inherit `contextvars`, so spans created inside workers become orphans with no parent. (asyncio tasks do copy context.) Propagate explicitly with `contextvars.copy_context()`.\n- **Estimated tokens.** The demo estimates tokens from string length. Billing uses the provider's counts: record the usage fields they return.\n- **Sampling away the rare failure.** Uniform sampling can discard exactly the traces you needed; always keep errors and tail latency.\n- **Averages hide pain.** Mean latency can look fine while p95 is terrible. Track percentiles."
+    },
+    {
+      "key": "challenge",
+      "body": "Fix the tracer's weak spots. Make it **thread-safe** (spans appended under a lock, ids allocated safely), **propagate context into worker threads** with `contextvars.copy_context()`, add a `cost_usd` attribute computed from a small price table, write finished spans as **JSON Lines**, and compute **p50 and p95 duration per span name** from that file.",
+      "acceptance_criteria": [
+        "Spans created in `ThreadPoolExecutor` workers have the correct parent (prove it with a test).",
+        "Concurrent span creation from many threads yields unique ids and no lost spans.",
+        "`cost_usd` is derived from input/output token counts and a configurable price table.",
+        "A report prints p50 and p95 duration per span name read back from the JSONL file."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "OpenTelemetry: Semantic conventions for generative AI",
+          "url": "https://opentelemetry.io/docs/specs/semconv/gen-ai/",
+          "kind": "documentation",
+          "author": "OpenTelemetry"
+        },
+        {
+          "title": "OpenTelemetry: Traces concepts",
+          "url": "https://opentelemetry.io/docs/concepts/signals/traces/",
+          "kind": "documentation",
+          "author": "OpenTelemetry"
+        },
+        {
+          "title": "W3C Trace Context",
+          "url": "https://www.w3.org/TR/trace-context/",
+          "kind": "documentation",
+          "author": "W3C"
+        },
+        {
+          "title": "contextvars - Context Variables",
+          "url": "https://docs.python.org/3/library/contextvars.html",
+          "kind": "documentation",
+          "author": "Python"
+        },
+        {
+          "title": "Langfuse documentation",
+          "url": "https://langfuse.com/docs",
+          "kind": "tool",
+          "author": "Langfuse"
+        }
+      ]
+    }
+  ]
+}

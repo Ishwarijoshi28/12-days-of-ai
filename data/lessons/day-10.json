@@ -1,0 +1,75 @@
+{
+  "day_id": 10,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "A **semantic cache** stores past model responses keyed by the *meaning* of the query. When a new query arrives you embed it, look for a sufficiently similar cached query, and if you find one, return the stored answer without calling the model at all.\n\nIt is different from **exact-match caching** (which only helps with identical strings) and from **prompt caching** (a provider feature that reuses the already-processed *prefix* of a prompt to save cost and latency while still generating a fresh answer)."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "Many applications see the same questions in different words (\"how do I reset my password\" / \"forgot my password, what now?\"). A cache hit returns in milliseconds and costs nothing in generation tokens, versus seconds and real money for a model call. The risk is the mirror image of the benefit: a *wrong hit* returns a confident, fluent, **incorrect answer** with no model in the loop to catch it. Semantic caching is therefore a precision problem first and a savings problem second."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "Request path: **normalize** the query, **embed** it, run a **nearest-neighbor search** (approximate indexes such as HNSW are common) within the right **namespace**, apply a **similarity threshold**, then either return the cached answer (hit) or call the model and **store** the new entry with its metadata (miss).\n\nWhat makes it safe:\n\n- **Namespacing.** Key entries by tenant, model, system-prompt version and anything else that changes the right answer. A hit must never cross those boundaries.\n- **Threshold calibration.** Similarity scores are specific to an embedding model and not comparable across models. Calibrate on labeled pairs of same-intent and different-intent queries, measuring the **false-hit rate**, and pick the threshold from that, not from intuition.\n- **Entity guards.** Embeddings treat \"order 1234\" and \"order 1235\" as nearly identical. Require identifiers, numbers, names and dates to match exactly.\n- **Freshness.** TTLs and invalidation when the underlying data changes.\n- **What not to cache.** Personalized, time-sensitive, tool-dependent or high-stakes answers.\n- **Optional verification** of borderline matches with a cross-encoder or a small model.\n\nTrack hit rate, false-hit rate (by sampling and review), latency saved and cost saved, *net of* the embedding and search overhead you now pay on every request."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **Support and FAQ bots** answer repeated questions over stable documentation.\n- **Internal Q&A** over policies and handbooks that change rarely.\n- **Code-explanation or documentation endpoints** where many users ask about the same public snippets.\n- **Search answer boxes** that serve popular queries."
+    },
+    {
+      "key": "build_it",
+      "body": "A semantic cache using character-trigram vectors and cosine similarity (a *lexical* stand-in for a real embedding model so it runs offline). It supports namespaces, a TTL and an optional numeric guard. The script runs the same queries twice: guard off, then on.\n\nCompare the similarity scores. The paraphrase of the password question scores about 0.83, but the order-status query for the *wrong order number* scores about 0.90, higher than the legitimate paraphrase.",
+      "code": {
+        "language": "python",
+        "file": "code/day-10.py",
+        "run": "python day-10.py"
+      },
+      "expected_output": "--- guard_numbers=False\n'how can i reset my password'      ns=tenant-A t=10     sim=0.83  -> HIT: Use the 'Forgot password' link.\n'What is your refund policy?'      ns=tenant-A t=10     sim=0.038 -> miss\n'how do I reset my password'       ns=tenant-B t=10     sim=0.0   -> miss\n'how do I reset my password'       ns=tenant-A t=99999  sim=0.0   -> miss\n'Status of order 1235?'            ns=tenant-A t=10     sim=0.9   -> HIT: Order 1234 shipped yesterday.\n--- guard_numbers=True\n'how can i reset my password'      ns=tenant-A t=10     sim=0.83  -> HIT: Use the 'Forgot password' link.\n'What is your refund policy?'      ns=tenant-A t=10     sim=0.038 -> miss\n'how do I reset my password'       ns=tenant-B t=10     sim=0.0   -> miss\n'how do I reset my password'       ns=tenant-A t=99999  sim=0.0   -> miss\n'Status of order 1235?'            ns=tenant-A t=10     sim=0.0   -> miss"
+    },
+    {
+      "key": "break_it",
+      "body": "- **The near-miss problem.** With the guard off, \"Status of order 1235?\" returns the answer for order 1234. In a real system that is *another customer's data* served confidently. No threshold can separate this from a true paraphrase, because it scores higher; only an exact-match entity guard does.\n- **Cross-tenant leakage.** Without the namespace, one tenant's cached answer can be returned to another. The script shows the namespace and TTL blocking reuse.\n- **Staleness.** A cached \"your plan costs X\" outlives a price change unless you invalidate it.\n- **Negation and subtle meaning.** \"Can I cancel?\" and \"Can't I cancel?\" embed close together.\n- **Cache poisoning.** In a shared cache an attacker can seed an entry that will be returned for similar future queries.\n- **Overfitted thresholds.** A threshold tuned on ten examples will not hold on live traffic."
+    },
+    {
+      "key": "challenge",
+      "body": "Build a **calibration harness**. Create at least 20 labeled query pairs (same intent / different intent, including numeric near-misses and negations), sweep thresholds from 0.5 to 0.99, and report precision, recall and false-hit rate at each. Choose the lowest threshold whose false-hit rate is at most 1% on your pairs. Then add an **LRU size cap** and basic **counters** (hits, misses, guarded rejections).",
+      "acceptance_criteria": [
+        "At least 20 labeled pairs including numeric near-misses and negations.",
+        "A table of threshold vs precision, recall and false-hit rate is printed.",
+        "The script reports the chosen threshold and states honestly if no threshold reaches 1% false-hit rate.",
+        "The cache evicts least-recently-used entries beyond `max_entries` and exposes hit/miss/guarded counters."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "GPTCache: a library for creating semantic cache for LLM queries",
+          "url": "https://github.com/zilliztech/GPTCache",
+          "kind": "repository",
+          "author": "Zilliz"
+        },
+        {
+          "title": "Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks",
+          "url": "https://arxiv.org/abs/1908.10084",
+          "kind": "paper",
+          "author": "Reimers & Gurevych, 2019"
+        },
+        {
+          "title": "Efficient and robust approximate nearest neighbor search using HNSW graphs",
+          "url": "https://arxiv.org/abs/1603.09320",
+          "kind": "paper",
+          "author": "Malkov & Yashunin, 2016"
+        },
+        {
+          "title": "Prompt caching (provider-side prefix caching, for contrast)",
+          "url": "https://docs.claude.com/en/docs/build-with-claude/prompt-caching",
+          "kind": "documentation",
+          "author": "Anthropic"
+        }
+      ]
+    }
+  ]
+}

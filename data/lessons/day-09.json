@@ -1,0 +1,87 @@
+{
+  "day_id": 9,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "**Inference-time scaling** (also called test-time compute scaling) improves answers by spending *more computation when the question is asked* rather than by training a bigger model. Techniques include letting the model reason for longer, sampling many candidate answers and picking among them, scoring or searching over reasoning steps, and iteratively revising."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "Some tasks have answers you can check: code that passes tests, math with a verifiable result. On these, extra samples buy real accuracy. Research on repeated sampling (*Large Language Monkeys*) found that the fraction of problems solved by *at least one* sample keeps rising as the number of samples grows. Work on compute-optimal test-time scaling (Snell et al.) found that, in some regimes, allocating inference compute well can match or beat simply using a much larger model. The catch is that the gains depend on **how you select among candidates** and on **how hard the question is**."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "Main families:\n\n1. **Longer sequential reasoning.** Chain-of-thought prompting, and models trained with reinforcement learning to produce extended reasoning before answering; many APIs expose a reasoning-effort or thinking-budget control.\n2. **Parallel sampling plus aggregation.** *Self-consistency*: sample N reasoning paths and take the **majority answer**, which requires answers that can be compared. *Best-of-N*: score candidates with a **verifier** or reward model (or unit tests) and keep the best.\n3. **Step-level guidance.** **Process reward models** score each reasoning step (Lightman et al.), enabling beam or tree search over partial solutions.\n4. **Iterative revision.** Generate, critique, revise.\n\nTwo numbers must be kept apart: **coverage / pass@N** (is a correct answer *somewhere* among N samples?) and **selection accuracy** (did you *pick* it?). The demo prints both: at N=33 an oracle that always recognizes a correct sample reaches about 99%, while majority voting reaches about 74%. That gap is the verifier's job. **Compute-optimal allocation** means spending little on easy questions and more (or switching to search) on hard ones, instead of a fixed N for everything. Costs scale with tokens x N; parallel sampling saves latency, sequential reasoning does not."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **Code generation** samples many programs and selects those that pass the unit tests.\n- **Math and science tutoring or solving** uses voting or step verification where final answers are checkable.\n- **High-stakes extraction** samples several times and flags disagreement for human review.\n- **Reasoning-effort dials** in model APIs let products pay for deeper thinking only on hard requests."
+    },
+    {
+      "key": "build_it",
+      "body": "A simulation (no model needed) of 3,000 problems of varying difficulty. For N samples per problem it reports single-sample accuracy, **majority-vote** accuracy and the **oracle pass@N** upper bound. Wrong samples are spread across five distractor answers.\n\nRead the table: voting improves steadily with N, with diminishing returns, but stays far below the oracle.",
+      "code": {
+        "language": "python",
+        "file": "code/day-09.py",
+        "run": "python day-09.py"
+      },
+      "expected_output": "N   single  majority  pass@N (oracle)\n  1    0.442     0.442            0.442\n  3    0.445     0.510            0.740\n  5    0.435     0.570            0.844\n  9    0.444     0.650            0.921\n 17    0.431     0.702            0.973\n 33    0.446     0.741            0.994"
+    },
+    {
+      "key": "break_it",
+      "body": "- **Correlated errors break voting.** In the simulation wrong answers scatter over five options, so they cancel out. If a model tends to make the *same* mistake, the wrong answer wins the vote. With a single distractor, accuracy at N=33 drops to about 0.42, *below* the single-sample 0.45. Voting amplifies the majority, right or wrong.\n- **Imperfect verifiers get gamed.** Best-of-N against a reward model can select answers that fool the verifier rather than answers that are right.\n- **Free-form outputs cannot be voted** without a normalization or judging step.\n- **Cost and latency.** 33 samples cost about 33x the tokens; verify the accuracy gain justifies it.\n- **More thinking is not always better.** Extended reasoning can overthink easy questions; measure per difficulty bucket."
+    },
+    {
+      "key": "challenge",
+      "body": "First, reproduce the failure: set the number of distractors to **1** and show majority voting falling below single-sample accuracy. Then implement **adaptive sampling**: keep sampling until the leading answer's vote count exceeds the runner-up by a margin `m`, with a maximum N. Compare average samples used and accuracy against fixed N=9 and N=33.",
+      "acceptance_criteria": [
+        "A run with one distractor demonstrates majority accuracy below single-sample accuracy.",
+        "Adaptive stopping uses a configurable margin `m` and cap `max_n`.",
+        "A results table reports accuracy and mean samples per problem for fixed-9, fixed-33 and adaptive.",
+        "The seed is fixed so results are reproducible."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "Scaling LLM Test-Time Compute Optimally can be More Effective than Scaling Model Parameters",
+          "url": "https://arxiv.org/abs/2408.03314",
+          "kind": "paper",
+          "author": "Snell et al., 2024"
+        },
+        {
+          "title": "Large Language Monkeys: Scaling Inference Compute with Repeated Sampling",
+          "url": "https://arxiv.org/abs/2407.21787",
+          "kind": "paper",
+          "author": "Brown et al., 2024"
+        },
+        {
+          "title": "Self-Consistency Improves Chain of Thought Reasoning in Language Models",
+          "url": "https://arxiv.org/abs/2203.11171",
+          "kind": "paper",
+          "author": "Wang et al., 2022"
+        },
+        {
+          "title": "Let's Verify Step by Step",
+          "url": "https://arxiv.org/abs/2305.20050",
+          "kind": "paper",
+          "author": "Lightman et al., 2023"
+        },
+        {
+          "title": "Chain-of-Thought Prompting Elicits Reasoning in Large Language Models",
+          "url": "https://arxiv.org/abs/2201.11903",
+          "kind": "paper",
+          "author": "Wei et al., 2022"
+        },
+        {
+          "title": "Learning to reason with LLMs",
+          "url": "https://openai.com/index/learning-to-reason-with-llms/",
+          "kind": "article",
+          "author": "OpenAI"
+        }
+      ]
+    }
+  ]
+}

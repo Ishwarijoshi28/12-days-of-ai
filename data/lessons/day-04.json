@@ -1,0 +1,75 @@
+{
+  "day_id": 4,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "**Evals** are automated tests for AI behavior: a dataset of inputs, a way to run your system on them, **scorers** that judge each output, and an aggregation that tells you how well the system performs overall.\n\nBecause model outputs vary, an eval reports a **rate with uncertainty** (for example \"88% pass, 95% CI 62-100% on 8 cases\"), not a single pass or fail."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "Without evals, every prompt tweak, model upgrade or retrieval change is judged by vibes, and regressions ship unnoticed. Public benchmarks measure general capability, not *your* task, and can be contaminated by training data. A small, representative, versioned eval set of your own is usually the most valuable engineering asset in an AI product: it turns \"feels better\" into \"improved on these cases, did not regress on those\"."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "Components of an eval:\n\n1. **Dataset.** Realistic inputs, including edge cases and past failures, versioned like code. Mine production logs and error analysis for cases.\n2. **Runner.** Calls the system under test, records outputs (and traces) for each case. For nondeterministic systems run several samples per case.\n3. **Scorers.** Prefer **deterministic** checks when possible: exact or normalized match, regex, JSON-schema validity, unit tests for generated code. Use **model-graded** scoring (LLM-as-judge) for open-ended quality, with an explicit rubric. Known judge biases include position bias, favoring longer answers, and favoring their own style (Zheng et al., 2023). **Validate a judge against human labels** before trusting it.\n4. **Aggregation.** Pass rate plus a **confidence interval** (the script uses a bootstrap), broken down by slice (topic, difficulty, language).\n5. **Comparison.** To compare two versions, score both on the *same* cases and analyze **paired differences**; unpaired comparisons waste statistical power.\n\nRun offline evals in CI to gate changes, and sample production traffic for online evaluation (see Day 5)."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **CI gates** that block a prompt or model change if pass rate drops beyond tolerance.\n- **Model migration:** run your eval set on the candidate model before switching providers or versions.\n- **RAG quality:** check groundedness (is every claim supported by retrieved text?) and answer relevance separately.\n- **Safety regression:** keep a set of refusal and policy cases so fixes for one behavior do not break another."
+    },
+    {
+      "key": "build_it",
+      "body": "Eight test cases, one deliberately imperfect system, two scorers (`exact` and `normalized`). The harness prints each pass rate with a bootstrap 95% confidence interval using a fixed random seed so the evaluation itself is reproducible.\n\nCompare the two scorers' results and the width of the intervals. Then add cases and watch the interval narrow.",
+      "code": {
+        "language": "python",
+        "file": "code/day-04.py",
+        "run": "python day-04.py"
+      },
+      "expected_output": "exact      pass_rate=0.75  95% CI=[0.38, 1.00]  n=8\nnormalized pass_rate=0.88  95% CI=[0.62, 1.00]  n=8\nfailures (normalized): ['sqrt(81)']"
+    },
+    {
+      "key": "break_it",
+      "body": "- **Tiny samples.** 6 of 8 passing is 0.75, but the 95% interval runs from about 0.38 to 1.00. Do not celebrate or panic over differences smaller than your uncertainty.\n- **The scorer is part of the measurement.** `exact` gives 0.75 and `normalized` gives 0.88 on identical outputs, because \"jupiter\" vs \"Jupiter\". A scorer change can look like a model improvement.\n- **LLM-judge bias.** Judges can prefer longer or first-listed answers. Randomize order and calibrate against humans.\n- **Overfitting to the eval set.** If you iterate against the same cases for weeks, your score measures memorization of the set. Hold out cases you never tune on.\n- **Goodhart's law.** Optimizing a metric can degrade the thing it stood for; read failures, not just scores."
+    },
+    {
+      "key": "challenge",
+      "body": "Add **paired comparison**. Implement a second system (`system_v2`) and compare it to `system_v1` on the same cases using a **paired bootstrap on per-case score differences**, reporting the mean difference and its 95% interval. Add a `slice` field to cases and report pass rate per slice. Finally make the script exit non-zero if the *lower bound* of the pass-rate interval falls below a configurable threshold, so it can gate a CI job.",
+      "acceptance_criteria": [
+        "The paired bootstrap resamples case indices (not outputs independently) and reports the mean difference with a 95% interval.",
+        "Per-slice pass rates are printed, and slices with fewer than 5 cases are flagged as low-confidence.",
+        "Exit code is non-zero when the interval's lower bound is below the threshold.",
+        "Results are reproducible with a fixed seed."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "Judging LLM-as-a-Judge with MT-Bench and Chatbot Arena",
+          "url": "https://arxiv.org/abs/2306.05685",
+          "kind": "paper",
+          "author": "Zheng et al., 2023"
+        },
+        {
+          "title": "Your AI Product Needs Evals",
+          "url": "https://hamel.dev/blog/posts/evals/",
+          "kind": "article",
+          "author": "Hamel Husain"
+        },
+        {
+          "title": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?",
+          "url": "https://arxiv.org/abs/2310.06770",
+          "kind": "paper",
+          "author": "Jimenez et al., 2023"
+        },
+        {
+          "title": "Holistic Evaluation of Language Models (HELM)",
+          "url": "https://arxiv.org/abs/2211.09110",
+          "kind": "paper",
+          "author": "Liang et al., 2022"
+        }
+      ]
+    }
+  ]
+}

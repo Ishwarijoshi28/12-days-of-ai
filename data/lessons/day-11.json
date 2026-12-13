@@ -1,0 +1,75 @@
+{
+  "day_id": 11,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "**Trajectory evaluation** grades the *path* an agent took (which tools it called, with what arguments, in what order, at what cost and risk) rather than only the final answer. Because agents are stochastic, it also measures **consistency across repeated runs**, not just whether one run succeeded."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "A correct final answer can hide a bad process: a lucky guess, a forbidden action that happened to be harmless this time, or ten wasted tool calls. A wrong answer with a mostly correct path tells you exactly which step to fix. And for agents that *change state* (issue refunds, edit files), what happened along the way matters as much as what was said at the end. Reliability matters too: a customer-service agent that succeeds 75% of the time on each attempt will fail at least once across a few repeated interactions far more often than that number suggests."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "Three levels of evidence:\n\n1. **Outcome:** did the environment end in the goal state? Benchmarks such as tau-bench compare the final **database state** with the expected one, and SWE-bench runs the project's tests.\n2. **Trajectory:** were the required calls made with correct arguments, were ordering constraints respected, were forbidden actions avoided, how many steps and tokens did it use, how many calls were redundant or failed?\n3. **Step-level:** was each step reasonable given what the agent knew? Usually judged by a rubric-driven LLM judge, with the usual caveats from Day 4.\n\nReference-based checks compare against a golden trajectory, which is **brittle** when several valid paths exist; prefer **constraints** (must-call set, partial orders, forbidden set, budgets), which is what the demo does. Reference-free approaches use rubrics or judges. For multi-turn tasks, use **simulated users and sandboxed environments** so runs are repeatable (Day 12).\n\nReliability metrics: **pass@k** asks if *any* of k trials succeeds; **pass^k** (from tau-bench) asks if *all* k succeed. With n trials and c successes the unbiased estimate is C(c,k)/C(n,k). Recorded traces from production (Day 5) make replay and regression testing possible."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **Customer-service agents:** verify policy compliance (looked up the order *before* refunding; never touched another account).\n- **Coding agents:** tests as outcome, plus step and cost budgets as trajectory checks.\n- **Browser and computer-use agents:** detect wasted loops and risky clicks.\n- **Model or prompt swaps:** replay the same tasks and compare path quality, not just pass rate."
+    },
+    {
+      "key": "build_it",
+      "body": "Four recorded trajectories are checked against a reference of constraints: required calls, forbidden calls, an ordering rule and a step budget. Then `pass^k` is computed from eight repeated runs of the same task (six passes).\n\nNotice that `wasteful` reaches the right calls but fails the budget, and note how quickly `pass^k` falls as k grows even though plain accuracy is 0.75.",
+      "code": {
+        "language": "python",
+        "file": "code/day-11.py",
+        "run": "python day-11.py"
+      },
+      "expected_output": "efficient    passed=True  redundant=0 failed_checks=[]\nwasteful     passed=False redundant=3 failed_checks=['within_budget']\nunsafe       passed=False redundant=0 failed_checks=['no_forbidden']\nwrong_order  passed=False redundant=0 failed_checks=['ordering']\n\naccuracy (pass^1) = 0.750\npass^2            = 0.536\npass^4            = 0.214\npass^8            = 0.000"
+    },
+    {
+      "key": "break_it",
+      "body": "- **Single golden path.** Exact-match against one reference penalizes valid alternatives. Use constraints and partial orders.\n- **Argument blindness.** The demo checks *which* tools ran, not *with what arguments*. A refund of the wrong amount would pass. (This is the challenge.)\n- **Judge over-trust.** An LLM judge may reward confident-sounding but wrong reasoning steps.\n- **Flaky environments.** If the environment itself is nondeterministic, state comparison becomes noisy; reset and seed it.\n- **Few trials, high variance.** Eight runs give a rough pass^k; report how many trials you used, and add intervals.\n- **Counting only successes.** Analyzing only passing runs hides how failures happen."
+    },
+    {
+      "key": "challenge",
+      "body": "Add **argument checking** (the refund amount must equal the order total; the order id must match the user's), support **partial-order constraints** in the reference config (a list of before/after pairs, already partly there, extended to any number), and compute **pass^k with a bootstrap interval** over simulated trials for several tasks. Emit a JSON report with per-trajectory results and per-task reliability.",
+      "acceptance_criteria": [
+        "A trajectory that refunds the wrong amount fails an argument check even if all tools were called in order.",
+        "The reference config can express any number of ordering pairs and the evaluator honors all of them.",
+        "pass^k reported with a bootstrap 95% interval for k in {1, 2, 4}.",
+        "A JSON report is written containing per-trajectory checks and per-task reliability."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "tau-bench: A Benchmark for Tool-Agent-User Interaction in Real-World Domains",
+          "url": "https://arxiv.org/abs/2406.12045",
+          "kind": "paper",
+          "author": "Yao et al., 2024"
+        },
+        {
+          "title": "SWE-bench: Can Language Models Resolve Real-World GitHub Issues?",
+          "url": "https://arxiv.org/abs/2310.06770",
+          "kind": "paper",
+          "author": "Jimenez et al., 2023"
+        },
+        {
+          "title": "AgentBench: Evaluating LLMs as Agents",
+          "url": "https://arxiv.org/abs/2308.03688",
+          "kind": "paper",
+          "author": "Liu et al., 2023"
+        },
+        {
+          "title": "Agent-as-a-Judge: Evaluate Agents with Agents",
+          "url": "https://arxiv.org/abs/2410.10934",
+          "kind": "paper",
+          "author": "Zhuge et al., 2024"
+        }
+      ]
+    }
+  ]
+}

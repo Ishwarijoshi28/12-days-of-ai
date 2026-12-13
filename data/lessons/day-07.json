@@ -1,0 +1,75 @@
+{
+  "day_id": 7,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "A context window is working memory: it is small and it is wiped between sessions. **Agentic memory** is information persisted *outside* the window, which the agent writes to and reads from. It is commonly divided by analogy with human memory into **episodic** (what happened), **semantic** (facts and preferences) and **procedural** (how to do things: instructions and learned skills)."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "Without memory, an assistant re-asks your preferences every session, a coding agent rediscovers the same project conventions, and a long task loses its thread when the window fills. With memory, behavior can personalize and improve over time. But memory is also a liability: stale facts, wrong inferences, privacy exposure and persistent attack surface. Good memory systems are as much about *what to forget and what to verify* as about what to store."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "**Write path.** Decide *what* to store (extracted facts and summaries usually beat raw transcripts), *when* (at the end of a turn or session, or when the agent calls a memory tool), and how to **deduplicate and resolve conflicts** when new information contradicts old. Many systems attach an **importance** score at write time.\n\n**Storage.** Profile or key-value records for stable facts, a vector index for fuzzy episodic recall, a graph for relationships, and plain files or notes for agent-authored scratch memory.\n\n**Read path.** Retrieval must pick a few memories to spend context on. The *Generative Agents* paper scores each memory by **relevance** to the current query, **recency** (exponential decay) and **importance**, then combines them; the demo implements that idea. Retrieved memories are injected into the context subject to the budget from Day 1.\n\n**Maintenance.** **Consolidate** many small episodes into higher-level reflections, **decay** or expire old items, and give users the ability to inspect and delete what is remembered. Two influential designs: **MemGPT** treats memory like an operating system, paging information between a small main context and external storage via function calls; **Reflexion** stores the agent's verbal self-critiques from failed attempts and uses them to do better on the next try."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **Personal assistants** remember preferences, allergies and recurring contacts.\n- **Coding agents** keep project notes (build commands, conventions, past decisions) that load at session start.\n- **Tutoring systems** track what a learner has mastered and where they struggled.\n- **Customer-success agents** recall an account's history across many conversations."
+    },
+    {
+      "key": "build_it",
+      "body": "A `MemoryStore` scores every memory as a weighted sum of word-overlap **relevance**, exponentially decaying **recency**, and **importance**, and returns the top-k. Two queries run over four memories.\n\nLook at how the vegetarian preference wins the restaurant query because of relevance, while in the second query the peanut allergy, which shares no words with the question, still ranks first thanks to its importance. Then change the weights and predict the effect before running.",
+      "code": {
+        "language": "python",
+        "file": "code/day-07.py",
+        "run": "python day-07.py"
+      },
+      "expected_output": "which vegetarian restaurant should I pick for dinner\n   0.592  User prefers vegetarian restaurants\n   0.531  User is allergic to peanuts\nwhat food should I avoid ordering\n   0.531  User is allergic to peanuts\n   0.392  User prefers vegetarian restaurants"
+    },
+    {
+      "key": "break_it",
+      "body": "- **Memory poisoning.** If an attacker (or a web page the agent read) gets an instruction stored as a \"memory\", it is replayed in every future session. Treat memories as untrusted input and keep provenance.\n- **Stale facts.** \"User lives in Pune\" stays true until it doesn't. Store timestamps and sources, and re-verify important facts.\n- **Privacy and deletion.** Persistent personal data creates retention and \"right to erase\" obligations. Build deletion in from the start.\n- **Lexical retrieval gaps.** The demo only matches shared words; \"avoid ordering\" never matches \"allergic to peanuts\" by words. Real systems use embeddings, and even those miss. Importance scoring is a crude backstop.\n- **Echo chambers.** Over-personalization can lock an assistant into early, wrong assumptions about the user."
+    },
+    {
+      "key": "challenge",
+      "body": "Add **contradiction handling and deletion**. Memories get an optional `subject` (such as `home_city`). When a new memory with the same subject arrives it should *supersede* the old one: keep it in a history list but exclude it from retrieval. Add `forget(text_or_subject)` and a `forget_all()`. Show that a superseded or forgotten memory can never be returned.",
+      "acceptance_criteria": [
+        "A new memory with an existing `subject` supersedes the previous one; retrieval returns only the newest.",
+        "Superseded memories remain in an auditable history with a `superseded_at` time.",
+        "`forget` and `forget_all` remove items from both retrieval and history (hard delete), with tests.",
+        "A property-style test confirms retrieval never returns a deleted or superseded memory."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "Generative Agents: Interactive Simulacra of Human Behavior",
+          "url": "https://arxiv.org/abs/2304.03442",
+          "kind": "paper",
+          "author": "Park et al., 2023"
+        },
+        {
+          "title": "MemGPT: Towards LLMs as Operating Systems",
+          "url": "https://arxiv.org/abs/2310.08560",
+          "kind": "paper",
+          "author": "Packer et al., 2023"
+        },
+        {
+          "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+          "url": "https://arxiv.org/abs/2303.11366",
+          "kind": "paper",
+          "author": "Shinn et al., 2023"
+        },
+        {
+          "title": "Effective context engineering for AI agents",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+          "kind": "article",
+          "author": "Anthropic"
+        }
+      ]
+    }
+  ]
+}

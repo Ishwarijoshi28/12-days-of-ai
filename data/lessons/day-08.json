@@ -1,0 +1,82 @@
+{
+  "day_id": 8,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "The **Model Context Protocol (MCP)** is an open protocol, introduced by Anthropic in November 2024, that standardizes how AI applications connect to external tools and data. An AI app (the **host**) runs an MCP **client** for each **server**; any server can expose **tools**, **resources** and **prompts** that any compliant host can discover and use. It was explicitly inspired by the Language Server Protocol that standardized editor-to-language integrations."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "Before a shared protocol, connecting M applications to N systems meant M x N custom integrations. With MCP each app implements the client side once and each system implements a server once, which is M + N. It also gives hosts a uniform way to *discover* capabilities at runtime (`tools/list`) instead of hard-coding them."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "- **Messages** are **JSON-RPC 2.0**: requests (with an id), responses (result or error) and notifications (no id, no reply).\n- **Lifecycle:** the client sends `initialize` with its protocol version and capabilities; the server answers with its own; the client sends a `notifications/initialized` notification; normal operation follows. Versions are negotiated, so check the current specification.\n- **Transports:** **stdio** (the host launches the server as a subprocess; newline-delimited messages; logs must go to stderr, never stdout) and **Streamable HTTP** for remote servers. Remote authorization follows OAuth-based flows defined in the spec.\n- **Server features:** **tools** (model-controlled actions), **resources** (application-controlled data addressed by URI) and **prompts** (user-controlled templates). **Client features** include sampling, roots and elicitation.\n- **Tools:** `tools/list` returns each tool's `name`, `description` and `inputSchema`; `tools/call` returns content blocks and an `isError` flag.\n- **Two error layers:** malformed requests or unknown methods are *protocol errors* (JSON-RPC `error`); a tool that ran and failed returns a normal result with `isError: true` so the model can read the failure."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **IDE and coding assistants** connect to code hosts, issue trackers and databases through servers instead of bespoke plugins.\n- **Enterprise assistants** reach internal knowledge bases and ticketing systems via servers the company controls.\n- **Desktop assistants** expose local files and apps through local stdio servers.\n- **Tool reuse:** one server can serve many different agents and hosts."
+    },
+    {
+      "key": "build_it",
+      "body": "A complete miniature MCP exchange in one file. The script launches itself as a **stdio server**, then acts as a **client**: `initialize`, the `initialized` notification, `tools/list`, a successful `tools/call`, a tool that fails, an unknown tool, and an unknown method.\n\nCompare the three failure outputs. They show the two error layers: `isError: True` inside a result, versus JSON-RPC errors `-32602` and `-32601`. This is a teaching subset; use an official SDK for real servers.",
+      "code": {
+        "language": "python",
+        "file": "code/day-08.py",
+        "run": "python day-08.py"
+      },
+      "expected_output": "initialize     -> {'name': 'demo-server', 'version': '0.1.0'} | protocol 2025-06-18\ntools/list     -> ['word_count']\ntools/call ok  -> {'content': [{'type': 'text', 'text': '4'}], 'isError': False}\ntool failure   -> {'content': [{'type': 'text', 'text': \"KeyError: 'text'\"}], 'isError': True}\nunknown tool   -> {'code': -32602, 'message': \"unknown tool: 'nope'\"}\nunknown method -> {'code': -32601, 'message': 'method not found: resources/list'}"
+    },
+    {
+      "key": "break_it",
+      "body": "- **Tool poisoning.** Tool descriptions are text the model reads. A malicious or compromised server can embed instructions in them. Only connect to servers you trust and review what they declare.\n- **Over-broad permissions (confused deputy).** A server with full database or filesystem access, driven by a model that read untrusted content, can be steered into harmful calls. Apply least privilege and confirm sensitive actions.\n- **Context bloat.** Every connected tool's definition consumes tokens. Dozens of servers can crowd out the real task (Day 1).\n- **Corrupted stdio.** Any stray `print` to stdout from a stdio server breaks the framing. Log to stderr.\n- **What this demo omits:** argument validation against `inputSchema`, pagination, cancellation, progress, capability checks and authentication."
+    },
+    {
+      "key": "challenge",
+      "body": "Extend the server. Add **resources** (`resources/list` and `resources/read` for two in-memory documents addressed by URI), validate `tools/call` arguments against the declared `inputSchema` (reject missing required fields with a protocol error), reply to unparseable input with the JSON-RPC **parse error** `-32700`, and move any diagnostics to **stderr**. Extend the client to demonstrate each.",
+      "acceptance_criteria": [
+        "`initialize` advertises both `tools` and `resources` capabilities.",
+        "`resources/read` for an unknown URI returns a JSON-RPC error; for a known URI returns its contents.",
+        "A tool call with a missing required argument is rejected with a protocol-level error (not `isError`).",
+        "A garbage line on stdin yields a `-32700` error response and the server keeps running.",
+        "Nothing but protocol messages is ever written to stdout."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "Model Context Protocol specification",
+          "url": "https://modelcontextprotocol.io/specification",
+          "kind": "documentation",
+          "author": "Model Context Protocol"
+        },
+        {
+          "title": "Model Context Protocol documentation",
+          "url": "https://modelcontextprotocol.io",
+          "kind": "documentation",
+          "author": "Model Context Protocol"
+        },
+        {
+          "title": "Introducing the Model Context Protocol",
+          "url": "https://www.anthropic.com/news/model-context-protocol",
+          "kind": "article",
+          "author": "Anthropic"
+        },
+        {
+          "title": "modelcontextprotocol on GitHub (SDKs and reference servers)",
+          "url": "https://github.com/modelcontextprotocol",
+          "kind": "repository",
+          "author": "Model Context Protocol"
+        },
+        {
+          "title": "JSON-RPC 2.0 Specification",
+          "url": "https://www.jsonrpc.org/specification",
+          "kind": "documentation",
+          "author": "JSON-RPC Working Group"
+        }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,93 @@
+{
+  "day_id": 12,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "An agent that writes and runs code, or calls powerful tools, is executing **untrusted instructions**: its own possibly buggy output, plus whatever it read from the web, files and tool results. **Sandboxed execution** runs that work inside a boundary that limits the damage: bounded CPU, memory, disk and time, restricted filesystem, controlled network, and no ambient credentials."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "Failure modes range from accidents (an infinite loop, `rm -rf` in the wrong directory, a runaway memory allocation) to attacks (prompt injection in a web page that tells the agent to read your secrets and send them out). Simon Willison's **\"lethal trifecta\"** describes the dangerous combination: access to private data, exposure to untrusted content, and the ability to communicate externally. Remove any one leg and a class of exfiltration attacks disappears. Sandboxing is how you remove or constrain those legs by design instead of hoping the model behaves."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "Isolation is a spectrum, from weakest to strongest:\n\n1. **Process limits:** `rlimit`s, timeouts, scrubbed environment, throwaway working directory (the demo).\n2. **OS sandboxing features:** namespaces, cgroups, **seccomp** syscall filters, Landlock, dropped capabilities, a non-root user.\n3. **Containers:** namespaces plus cgroups on a *shared host kernel*. Convenient, but a kernel vulnerability can cross the boundary.\n4. **User-space kernels (gVisor):** intercept system calls so untrusted code does not talk to the host kernel directly.\n5. **MicroVMs (Firecracker, Kata):** hardware virtualization with a separate guest kernel, built to run untrusted workloads quickly.\n6. **Separate machines or accounts.**\n\nControls to apply at any level: **resource limits** (CPU, memory, processes, disk, wall time), a **read-only** base filesystem with an ephemeral writable workspace, **default-deny network** with an explicit egress allowlist, **no ambient secrets** (inject scoped, short-lived credentials only when needed), **output size caps**, a **fresh sandbox per task** destroyed afterwards, **audit logs**, and **human approval** for escalating privileges."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **Code-interpreter features** execute model-written Python on user data inside isolated runtimes.\n- **Coding agents** run tests and builds in disposable containers or VMs.\n- **Data-analysis agents** query copies of data with read-only credentials.\n- **Browser agents** operate in throwaway virtual machines with no logged-in personal profile."
+    },
+    {
+      "key": "build_it",
+      "body": "`run_untrusted()` runs code in a child Python process with CPU, memory, file-size and process limits, a wall-clock timeout, an **empty environment**, isolated interpreter mode (`-I`) and a temporary working directory. Five programs run: a normal one, a probe for an environment secret, an infinite loop, a memory hog and a disk-filling write.\n\nMatch each outcome to the control that produced it. This is **one layer**, and the next section is about what it does *not* cover. POSIX only (it uses the `resource` module).",
+      "code": {
+        "language": "python",
+        "file": "code/day-12.py",
+        "run": "python day-12.py"
+      },
+      "expected_output": "well-behaved   -> {'outcome': 'ok', 'stdout': '45', 'stderr': []}\nsecret probe   -> {'outcome': 'ok', 'stdout': 'DEMO_SECRET = None', 'stderr': []}\ninfinite loop  -> {'outcome': 'killed by signal 9'}\nmemory hog     -> {'outcome': 'exit 1', 'stdout': '', 'stderr': ['MemoryError']}\nfile bomb      -> {'outcome': 'exit 1', 'stdout': '', 'stderr': ['OSError: [Errno 27] File too large']}"
+    },
+    {
+      "key": "break_it",
+      "body": "- **No network control.** Nothing here stops the child from opening sockets; it can send data anywhere the host can reach.\n- **No filesystem confinement.** The child runs as the same OS user and can read any file that user can read (try reading `/etc/hostname`). Secrets in files are exposed even though environment variables are not.\n- **Timeout kills only the direct child.** Grandchildren it spawned may survive. Run in a process group and kill the group.\n- **Soft limits are not security.** Limits stop accidents well; a determined attacker targets the shared kernel. For genuinely hostile code, use gVisor or a microVM.\n- **`preexec_fn` is not thread-safe.** Do not use it from a multi-threaded parent; prefer a purpose-built runner or container runtime.\n- **Container pitfalls.** Mounting the Docker socket, running privileged, or leaving network and secrets available all defeat the container."
+    },
+    {
+      "key": "challenge",
+      "body": "Strengthen the sandbox. (1) On timeout, **kill the whole process group** and prove it with a program that spawns a sleeping grandchild; verify the grandchild is gone. (2) **Cap captured output** at 64 KiB so a program printing endlessly cannot exhaust your memory. (3) If Docker is available, run the same programs with `--network none --read-only --cap-drop ALL --pids-limit --memory` and compare what changes, especially the network and filesystem probes. If Docker is unavailable, write the exact command and explain what each flag removes.",
+      "acceptance_criteria": [
+        "After a timeout, no descendant process of the sandboxed program remains (verified in a test).",
+        "Output beyond 64 KiB is truncated and flagged, without unbounded memory growth.",
+        "A write to an absolute path outside the workspace is blocked in the container variant (or the README explains how it would be).",
+        "A network probe fails in the container variant (or the README explains the `--network none` effect)."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "gVisor documentation",
+          "url": "https://gvisor.dev/docs/",
+          "kind": "documentation",
+          "author": "Google"
+        },
+        {
+          "title": "Firecracker: secure and fast microVMs",
+          "url": "https://firecracker-microvm.github.io/",
+          "kind": "repository",
+          "author": "AWS"
+        },
+        {
+          "title": "Firecracker: Lightweight Virtualization for Serverless Applications (NSDI '20)",
+          "url": "https://www.usenix.org/conference/nsdi20/presentation/agache",
+          "kind": "paper",
+          "author": "Agache et al., 2020"
+        },
+        {
+          "title": "seccomp(2) - Linux manual page",
+          "url": "https://man7.org/linux/man-pages/man2/seccomp.2.html",
+          "kind": "documentation",
+          "author": "Linux man-pages"
+        },
+        {
+          "title": "The lethal trifecta for AI agents",
+          "url": "https://simonwillison.net/2025/Jun/16/the-lethal-trifecta/",
+          "kind": "article",
+          "author": "Simon Willison"
+        },
+        {
+          "title": "OWASP Top 10 for LLM Applications",
+          "url": "https://genai.owasp.org/llm-top-10/",
+          "kind": "documentation",
+          "author": "OWASP"
+        },
+        {
+          "title": "Docker security",
+          "url": "https://docs.docker.com/engine/security/",
+          "kind": "documentation",
+          "author": "Docker"
+        }
+      ]
+    }
+  ]
+}

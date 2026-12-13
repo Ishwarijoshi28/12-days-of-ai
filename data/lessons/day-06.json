@@ -1,0 +1,75 @@
+{
+  "day_id": 6,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "An agent is a model **plus a harness**: the code that runs the loop, exposes tools, manages context, enforces budgets and permissions, checks the work, and saves state. **Harness engineering** is designing that surrounding system. Two products on the same model can differ enormously in reliability purely because of their harnesses."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "Models fail in recurring ways: repeating the same failing action, declaring success without checking, wandering off task, or losing track during long work. A good harness converts raw capability into dependable behavior by bounding the loop, verifying results independently and recovering from crashes. The SWE-agent work showed that merely redesigning the *interface* between a model and a computer (its tools and feedback) measurably improved software-engineering results without changing the model."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "Core harness components:\n\n1. **Control loop** with explicit budgets: maximum steps, wall-clock time, tokens or cost.\n2. **Tool layer:** schemas, timeouts, output truncation, error normalization (Day 2).\n3. **State and checkpoints:** persist progress atomically so a crash resumes instead of restarting; for multi-session work, leave clear hand-off artifacts (progress notes, a task list) for the next session.\n4. **Verification:** an *independent* check before accepting \"done\": run the tests, validate the schema, query the resulting state, or use a separate reviewer. The model's own claim of success is not evidence.\n5. **Guardrails:** permissions, allowlists, and human approval for destructive actions.\n6. **Context management:** compaction and clearing of stale tool output (Day 1).\n7. **Stall detection:** spot repeated identical actions or no-progress loops and stop or redirect.\n8. **Telemetry:** emit traces for every step (Day 5).\n\nA guiding principle: build the *simplest* harness that meets your reliability bar, and re-evaluate it as models improve, because scaffolding added to patch a weakness can become unnecessary or even harmful."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **Coding agents** run the project's tests as the verifier and keep a progress file across sessions.\n- **Data agents** re-run and sanity-check generated SQL before reporting numbers.\n- **Browser and computer-use agents** cap steps, snapshot state, and require approval for purchases or deletions.\n- **Operations agents** gate production changes behind explicit human confirmation."
+    },
+    {
+      "key": "build_it",
+      "body": "A `Harness` class wraps a scripted \"model\" in a loop with a step budget, repeat detection, an independent `verify` function and atomic checkpointing. Three scenarios run: an agent stuck repeating a failing call, a careless agent whose first answer is rejected by the verifier, and an endless agent that exhausts its budget.\n\nObserve the three distinct end states, and note that the harness (not the model) decides when work is accepted.",
+      "code": {
+        "language": "python",
+        "file": "code/day-06.py",
+        "run": "python day-06.py"
+      },
+      "expected_output": "stuck agent  -> aborted: loop detected\ncareless one -> done | answer: 42 | verifier rejections: 1\nendless one  -> aborted: step budget exhausted"
+    },
+    {
+      "key": "break_it",
+      "body": "- **Gameable verifiers.** If the check is \"tests pass\", an agent with write access can edit the tests. Verifiers must be outside the agent's control.\n- **Loop detection by exact match.** Slightly varied arguments evade it. Normalize actions or detect lack of progress, not just equality.\n- **Replay of side effects.** Resuming from a checkpoint is only safe if completed actions are idempotent or recorded as done.\n- **Budgets that are too tight** truncate valid long work; too loose and they allow runaway cost. Tune from traces.\n- **Legit repetition.** Polling a job is repeated by design; `max_repeats=2` would wrongly abort it."
+    },
+    {
+      "key": "challenge",
+      "body": "Harden the harness. Add a **wall-clock budget** and a **token budget** (the scripted model can report token use), make loop detection **robust** (canonicalize arguments, ignore whitespace and key order), add a **resume** method that loads `state.json` and continues without re-running completed steps, and support an **approval callback** for tools marked `destructive`.",
+      "acceptance_criteria": [
+        "Exceeding the wall-clock or token budget aborts with a distinct, descriptive status.",
+        "Two actions that differ only in key order or whitespace are counted as the same for loop detection.",
+        "`resume()` continues from a saved checkpoint and does not repeat steps already in the history.",
+        "A destructive tool does not run unless the approval callback returns True; a refusal is recorded in history."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "Building effective agents",
+          "url": "https://www.anthropic.com/engineering/building-effective-agents",
+          "kind": "article",
+          "author": "Anthropic"
+        },
+        {
+          "title": "Effective harnesses for long-running agents",
+          "url": "https://www.anthropic.com/engineering/effective-harnesses-for-long-running-agents",
+          "kind": "article",
+          "author": "Anthropic"
+        },
+        {
+          "title": "SWE-agent: Agent-Computer Interfaces Enable Automated Software Engineering",
+          "url": "https://arxiv.org/abs/2405.15793",
+          "kind": "paper",
+          "author": "Yang et al., 2024"
+        },
+        {
+          "title": "Reflexion: Language Agents with Verbal Reinforcement Learning",
+          "url": "https://arxiv.org/abs/2303.11366",
+          "kind": "paper",
+          "author": "Shinn et al., 2023"
+        }
+      ]
+    }
+  ]
+}

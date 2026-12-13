@@ -1,0 +1,75 @@
+{
+  "day_id": 3,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "Instead of one agent with one enormous context trying to do everything, a **multi-agent system** uses several agents, each with a focused role, its own context window and sometimes its own tools or model, coordinated by an orchestrator or a protocol.\n\nThe most common shape is **orchestrator-worker**: a lead agent breaks a task into parts, delegates each part, then synthesizes the results."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "- **Context isolation.** Each worker reads lots of material but returns only a condensed result, so the lead's window stays clean.\n- **Parallelism.** Breadth-heavy work (searching many sources, reviewing many files) finishes faster when workers run concurrently.\n- **Specialization.** Different roles can use different prompts, tools and model sizes.\n\nThe trade-off is real: multi-agent systems consume substantially more tokens than a single agent, add coordination failure modes, and are a poor fit when every step depends on the same tightly shared state. Anthropic's write-up on its multi-agent research system discusses both the gains and the cost."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "Common patterns:\n\n- **Orchestrator-worker:** lead decomposes, workers execute in parallel, lead merges.\n- **Pipeline:** agent A's output is agent B's input (draft, then review, then format).\n- **Router:** a classifier picks one specialist for each request.\n- **Generator-critic:** one agent proposes, another checks against criteria.\n- **Handoff:** one agent transfers control to another along with the relevant context.\n\nDecisions that determine whether it works:\n\n1. **The brief.** A worker only knows what you tell it. A good delegation states the objective, the expected output format, which tools to use and the boundaries. Vague tasks cause duplicated or missed work.\n2. **How results return.** Passing everything through the lead's text summary loses detail (\"telephone game\"); for large outputs, write artifacts to shared storage and return references.\n3. **Failure semantics.** Decide up front what happens when a worker errors or stalls: retry, skip, or fail the run, and *report* incompleteness instead of hiding it.\n4. **Bounds.** Cap concurrency, depth of delegation, total steps and cost.\n5. **Workflow vs agent.** When the decomposition is known in advance, plain code orchestrating LLM calls is simpler and more predictable than agents deciding the structure themselves."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **Deep research:** a lead agent spawns parallel searchers per sub-question and writes the final report.\n- **Code review:** separate reviewers for security, performance and style, merged into one review.\n- **Support triage:** a router sends billing, technical and account questions to specialist agents.\n- **Document processing:** shard a large corpus across workers, then aggregate extracted fields."
+    },
+    {
+      "key": "build_it",
+      "body": "An orchestrator fans four tasks out to a thread pool, collects results as they finish, and merges them in a deterministic order. One data source is missing (`auth`) and one worker hangs (`inventory`).\n\nRun it and read the output: the orchestrator returns the good results, lists the failures, and sets `complete: False` rather than pretending everything worked.",
+      "code": {
+        "language": "python",
+        "file": "code/day-03.py",
+        "run": "python day-03.py"
+      },
+      "expected_output": "{'topic': 'billing', 'words': 5, 'refund_mentions': 2}\n{'topic': 'product', 'words': 4, 'refund_mentions': 1}\n{'topic': 'shipping', 'words': 4, 'refund_mentions': 1}\nfailures: [{'topic': 'auth', 'error': \"no data available for 'auth'\"}, {'topic': 'inventory', 'error': 'timed out'}]\ntotal refund mentions: 4 | complete: False"
+    },
+    {
+      "key": "break_it",
+      "body": "- **Silent partial failure.** If the orchestrator drops failed workers without saying so, the final answer looks complete and is not. The script reports `complete: False`.\n- **A fake timeout.** The first draft of this example called `future.result(timeout=5)` inside the `as_completed` loop. That timeout never fires, because a future yielded by `as_completed` is already finished. The real timeout belongs on `as_completed(..., timeout=...)`, and even then threads cannot be killed; you only stop waiting.\n- **Token blow-up.** N workers each re-reading shared context multiplies cost. Measure tokens per run before and after going multi-agent.\n- **Telephone game and drift.** Each hand-off paraphrases; details decay. Pass structured data or file references for anything the lead must reproduce exactly.\n- **Agent-to-agent loops.** Two agents that keep replying to each other need hard turn limits."
+    },
+    {
+      "key": "challenge",
+      "body": "Make the orchestrator production-minded. Add **one automatic retry** for workers that fail with an error (not for timeouts), run workers in **processes** instead of threads so a hung worker can really be terminated, and add a `synthesize` step that produces a short report whose first line states how many of the requested topics were covered and lists any that were not.",
+      "acceptance_criteria": [
+        "A worker that fails once and then succeeds is retried exactly once and reported as success.",
+        "A hung worker process is terminated at the timeout and appears in `failures` as timed out.",
+        "The synthesized report states coverage (for example `3 of 5 topics covered`) before anything else.",
+        "Results are still merged in deterministic order regardless of completion order."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "How we built our multi-agent research system",
+          "url": "https://www.anthropic.com/engineering/multi-agent-research-system",
+          "kind": "article",
+          "author": "Anthropic"
+        },
+        {
+          "title": "Building effective agents",
+          "url": "https://www.anthropic.com/engineering/building-effective-agents",
+          "kind": "article",
+          "author": "Anthropic"
+        },
+        {
+          "title": "AutoGen: Enabling Next-Gen LLM Applications via Multi-Agent Conversation",
+          "url": "https://arxiv.org/abs/2308.08155",
+          "kind": "paper",
+          "author": "Wu et al., 2023"
+        },
+        {
+          "title": "concurrent.futures - Launching parallel tasks",
+          "url": "https://docs.python.org/3/library/concurrent.futures.html",
+          "kind": "documentation",
+          "author": "Python"
+        }
+      ]
+    }
+  ]
+}

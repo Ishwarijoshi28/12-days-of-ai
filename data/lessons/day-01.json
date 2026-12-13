@@ -1,0 +1,76 @@
+{
+  "day_id": 1,
+  "sections": [
+    {
+      "key": "big_idea",
+      "body": "A language model knows only what is in its **context window** at the moment you call it: instructions, tool definitions, retrieved documents, conversation history, memory and the user's request. **Context engineering** is the discipline of deciding what goes into that window, in what order, in what form, and what is deliberately left out.\n\nPrompt engineering is about wording instructions well. Context engineering is broader: in an agent, the context is rebuilt on every step of a run, so *assembling it is a system you design*, not a string you write once."
+    },
+    {
+      "key": "why_it_matters",
+      "body": "Windows are finite, and filling them is not free or harmless:\n\n- **Cost and latency.** Input tokens are billed and processed on every call. An agent that re-sends a growing history each step pays for it again and again.\n- **Accuracy.** More context is not automatically better. Research on long contexts (see *Lost in the Middle*) found models often use information near the beginning and end of the context more reliably than information buried in the middle. Irrelevant or contradictory material can distract the model from what matters.\n- **Control.** If the right fact never reaches the window, no amount of clever prompting can recover it.\n\nThe goal is the *smallest set of high-signal tokens* that lets the model do the task."
+    },
+    {
+      "key": "under_the_hood",
+      "body": "A request's context is assembled from competing sources: **system instructions**, **tool definitions**, **retrieved knowledge**, **conversation history**, **memory**, **tool outputs** and the **user input**. Five levers manage them:\n\n1. **Select.** Retrieve only what is relevant (search, re-ranking) instead of pasting whole documents.\n2. **Compress.** Summarize old turns, truncate verbose tool outputs, clear tool results the agent no longer needs.\n3. **Order.** Put stable content (instructions, tool definitions) first so provider-side *prompt caching* can reuse that prefix; keep critical instructions near the start and the question near the end.\n4. **Isolate.** Give sub-agents their own windows and have them return condensed findings (see Day 3).\n5. **Persist outside the window.** Write notes or state to files or a store and load them back only when needed (see Day 7).\n\nTreat the window as a **budget**: reserve space for the model's output, then allocate the rest by priority. Count tokens with the model's real tokenizer; character-based estimates drift, especially for code and non-English text. Packing is a policy decision: what is *required* (fail loudly if it does not fit), what is *nice to have* (drop first), and what can be *shrunk* (summarize or truncate)."
+    },
+    {
+      "key": "real_world_applications",
+      "body": "- **Coding assistants** pick which files and symbols to include, truncate long command output, and keep a compact map of the repository rather than the whole codebase.\n- **Customer-support bots** retrieve the specific policy sections for the question and trim history to the turns that still matter.\n- **Research agents** write intermediate findings to notes and compact their history when the window fills, so long investigations stay coherent.\n- **Long-running workflows** use a stable, cacheable prefix and append-only history to keep per-step cost and latency down."
+    },
+    {
+      "key": "build_it",
+      "body": "Run the packer with three different budgets. It keeps **required** blocks or fails loudly, fills the rest by **priority**, then restores a sensible **reading order** (rules first, evidence in the middle, question last).\n\nThen experiment: change priorities, add a block, or shrink the budget until something important is dropped. Pay attention to *what* gets dropped at budget 150.",
+      "code": {
+        "language": "python",
+        "file": "code/day-01.py",
+        "run": "python day-01.py"
+      },
+      "expected_output": "budget=400 used=367 kept=['system_rules', 'history_turn_1', 'history_turn_2', 'policy_refunds', 'policy_shipping', 'user_question']\nbudget=150 used=121 kept=['system_rules', 'history_turn_2', 'user_question']\nbudget= 90 used= 60 kept=['system_rules', 'user_question']\nbudget=20  -> required block 'system_rules' needs 47 tokens, only 20 left"
+    },
+    {
+      "key": "break_it",
+      "body": "- **Greedy dropping can discard what you need most.** At budget 150 the high-priority refund policy (about 105 tokens) does not fit, so it is dropped, yet a lower-priority chat turn that *does* fit is kept. Whole-block granularity plus greedy selection can fill a window with chatter and lose the key fact. The fix is to truncate or summarize blocks instead of all-or-nothing inclusion.\n- **Token estimates lie.** `len(text) // 4` is wrong for code, numbers and many languages. A budget built on a bad estimate overflows in production.\n- **Summaries are lossy.** Compressing history can silently drop the one identifier or constraint that mattered. Test compression on questions that depend on early details.\n- **Position matters.** Place a critical instruction in the middle of a long context and measure whether it is followed as reliably as when it sits at the start."
+    },
+    {
+      "key": "challenge",
+      "body": "Extend the packer so it degrades gracefully instead of dropping whole blocks. Give each block an optional `min_tokens`; when a block does not fit, truncate it down to what remains (never below `min_tokens`) before giving up on it. Also reserve a fixed number of tokens for the model's output.\n\nDemonstrate that at budget 150 the refund policy now survives in truncated form while the low-value chat history is dropped instead.",
+      "acceptance_criteria": [
+        "Blocks with `min_tokens` are truncated to fit the remaining budget; blocks without it behave as before.",
+        "A configurable output reservation is subtracted from the budget before packing.",
+        "At budget 150 the refund policy is present (truncated) and `history_turn_1` is not.",
+        "Required blocks still raise a clear error when they cannot fit even after truncation.",
+        "Add tests for each rule above."
+      ]
+    },
+    {
+      "key": "go_deeper",
+      "body": "Primary sources and documentation to continue from here.",
+      "resources": [
+        {
+          "title": "Effective context engineering for AI agents",
+          "url": "https://www.anthropic.com/engineering/effective-context-engineering-for-ai-agents",
+          "kind": "article",
+          "author": "Anthropic"
+        },
+        {
+          "title": "Lost in the Middle: How Language Models Use Long Contexts",
+          "url": "https://arxiv.org/abs/2307.03172",
+          "kind": "paper",
+          "author": "Liu et al., 2023"
+        },
+        {
+          "title": "Prompt caching",
+          "url": "https://docs.claude.com/en/docs/build-with-claude/prompt-caching",
+          "kind": "documentation",
+          "author": "Anthropic"
+        },
+        {
+          "title": "Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks",
+          "url": "https://arxiv.org/abs/2005.11401",
+          "kind": "paper",
+          "author": "Lewis et al., 2020"
+        }
+      ]
+    }
+  ]
+}
